@@ -12,7 +12,7 @@ export function VoiceJournal() {
   const [recordingTime, setRecordingTime] = useState(0)
   const [transcript, setTranscript] = useState("")
   const [isTranscribing, setIsTranscribing] = useState(false)
-  const intervalRef = useRef<NodeJS.Timeout>()
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const startRecording = () => {
     setIsRecording(true)

@@ -1,10 +1,16 @@
 "use server"
 
-import { supabaseServer } from "@/lib/supabase-server"
+import { getSupabaseServer } from "@/lib/supabase-server"
 import { revalidatePath } from "next/cache"
 
 export async function createOrUpdateProfile(formData: FormData) {
-  const userId = formData.get("userId") as string
+  const supabaseServer = await getSupabaseServer()
+  const {
+    data: { user },
+  } = await supabaseServer.auth.getUser()
+  if (!user) return { error: "Authentication required" }
+
+  const userId = user.id
   const fullName = formData.get("fullName") as string
   const age = formData.get("age") as string
   const spiralStage = formData.get("spiralStage") as string
@@ -62,6 +68,12 @@ export async function createOrUpdateProfile(formData: FormData) {
 }
 
 export async function getProfile(userId: string) {
+  const supabaseServer = await getSupabaseServer()
+  const {
+    data: { user },
+  } = await supabaseServer.auth.getUser()
+  if (!user) return { error: "Authentication required", data: null }
+  if (userId !== user.id) return { error: "Authentication mismatch", data: null }
   try {
     const { data, error } = await supabaseServer.from("profiles").select("*").eq("id", userId).single()
 

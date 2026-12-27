@@ -1,4 +1,17 @@
 import { type NextRequest, NextResponse } from "next/server"
+import { getSupabaseServer } from "@/lib/supabase-server"
+
+interface OpenAIAnalysisResult {
+  sentimentScore?: number
+  emotions?: string[]
+  spiralStage?: string
+  insights?: string
+}
+
+interface HuggingFaceAnalysisResult {
+  emotions?: Array<{ label: string; score: number }>
+  sentiment?: Array<{ label: string; score: number }>
+}
 
 // Simple predefined fallback analysis
 const FALLBACK_ANALYSIS = {
@@ -17,6 +30,19 @@ const FALLBACK_ANALYSIS = {
 }
 
 export async function POST(request: NextRequest) {
+  const supabaseServer = await getSupabaseServer()
+  const {
+    data: { user },
+  } = await supabaseServer.auth.getUser()
+  if (!user) {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 })
+  }
+
+  const contentLength = request.headers.get("content-length")
+  if (contentLength && Number(contentLength) > 64 * 1024) {
+    return NextResponse.json({ error: "Request body exceeds the size limit" }, { status: 413 })
+  }
+
   try {
     console.log("Analysis API called")
 
@@ -42,10 +68,16 @@ export async function POST(request: NextRequest) {
       console.error("Missing or invalid content")
       return NextResponse.json({ error: "Content is required" }, { status: 400 })
     }
+    if (content.length > 10000) {
+      return NextResponse.json({ error: "Content exceeds the 10000 character limit" }, { status: 413 })
+    }
 
     if (!userId || typeof userId !== "string") {
       console.error("Missing or invalid userId")
       return NextResponse.json({ error: "User ID is required" }, { status: 400 })
+    }
+    if (userId !== user.id) {
+      return NextResponse.json({ error: "Authenticated user mismatch" }, { status: 403 })
     }
 
     // Check if we have any API keys configured
@@ -69,33 +101,28 @@ export async function POST(request: NextRequest) {
       ])
 
       // Run analyses with timeout
-      const analysisPromises = []
+      let openaiResult: OpenAIAnalysisResult | null = null
+      let hfResult: HuggingFaceAnalysisResult | null = null
 
       if (hasOpenAI) {
-        analysisPromises.push(
-          Promise.race([
-            analyzeJournalEntry(content),
-            new Promise((_, reject) => setTimeout(() => reject(new Error("OpenAI timeout")), 15000)),
-          ]).catch((error) => {
-            console.error("OpenAI analysis failed:", error)
-            return null
-          }),
-        )
+        openaiResult = (await Promise.race([
+          analyzeJournalEntry(content),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("OpenAI timeout")), 15000)),
+        ]).catch((error) => {
+          console.error("OpenAI analysis failed:", error)
+          return null
+        })) as OpenAIAnalysisResult | null
       }
 
       if (hasHuggingFace) {
-        analysisPromises.push(
-          Promise.race([
-            analyzeEmotionWithHuggingFace(content),
-            new Promise((_, reject) => setTimeout(() => reject(new Error("HuggingFace timeout")), 15000)),
-          ]).catch((error) => {
-            console.error("HuggingFace analysis failed:", error)
-            return null
-          }),
-        )
+        hfResult = (await Promise.race([
+          analyzeEmotionWithHuggingFace(content),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("HuggingFace timeout")), 15000)),
+        ]).catch((error) => {
+          console.error("HuggingFace analysis failed:", error)
+          return null
+        })) as HuggingFaceAnalysisResult | null
       }
-
-      const [openaiResult, hfResult] = await Promise.all(analysisPromises)
 
       console.log("AI Analysis results:", {
         openaiSuccess: !!openaiResult,

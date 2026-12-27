@@ -1,12 +1,18 @@
 "use server"
 
-import { supabaseServer } from "@/lib/supabase-server"
+import { getSupabaseServer } from "@/lib/supabase-server"
 import { revalidatePath } from "next/cache"
 
 export async function createJournalEntry(formData: FormData) {
+  const supabaseServer = await getSupabaseServer()
+  const {
+    data: { user },
+  } = await supabaseServer.auth.getUser()
+  if (!user) return { error: "Authentication required" }
+
   const content = formData.get("content") as string
   const entryType = formData.get("entryType") as string
-  const userId = formData.get("userId") as string
+  const userId = user.id
   const analysisDataStr = formData.get("analysisData") as string
   let analysisData = null
 
@@ -106,6 +112,12 @@ export async function createJournalEntry(formData: FormData) {
 }
 
 export async function getJournalEntries(userId: string) {
+  const supabaseServer = await getSupabaseServer()
+  const {
+    data: { user },
+  } = await supabaseServer.auth.getUser()
+  if (!user) return { error: "Authentication required", data: [] }
+  if (userId !== user.id) return { error: "Authentication mismatch", data: [] }
   try {
     const { data, error } = await supabaseServer
       .from("journal_entries")
@@ -125,6 +137,12 @@ export async function getJournalEntries(userId: string) {
 }
 
 export async function getEmotionalStats(userId: string) {
+  const supabaseServer = await getSupabaseServer()
+  const {
+    data: { user },
+  } = await supabaseServer.auth.getUser()
+  if (!user) return { error: "Authentication required", data: [] }
+  if (userId !== user.id) return { error: "Authentication mismatch", data: [] }
   try {
     const { data, error } = await supabaseServer
       .from("emotional_analyses")

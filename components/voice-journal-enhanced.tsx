@@ -59,7 +59,7 @@ export function VoiceJournalEnhanced() {
   const [showHistory, setShowHistory] = useState(false)
   const [saveStatus, setSaveStatus] = useState<"idle" | "success" | "error">("idle")
 
-  const intervalRef = useRef<NodeJS.Timeout>()
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const audioChunksRef = useRef<Blob[]>([])
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -155,13 +155,12 @@ export function VoiceJournalEnhanced() {
         const url = URL.createObjectURL(audioBlob)
         setAudioUrl(url)
         stream.getTracks().forEach((track) => track.stop())
+        transcribeAudio(audioBlob)
 
         // Set final transcript from live caption
         const finalText = finalLiveCaption.trim()
         if (finalText) {
           setTranscript(finalText)
-        } else {
-          setTranscript("Voice recording captured. You can analyze this entry even without transcription.")
         }
       }
 
@@ -245,6 +244,39 @@ export function VoiceJournalEnhanced() {
     setTimeout(() => {
       handleAnalyze()
     }, 1000)
+  }
+
+  const transcribeAudio = async (blob: Blob) => {
+    setIsTranscribing(true)
+    setError("")
+
+    try {
+      const formData = new FormData()
+      formData.append("audio", blob, "voice-entry.webm")
+
+      const response = await fetch("/api/transcribe", {
+        method: "POST",
+        body: formData,
+      })
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || "Audio transcription failed")
+      }
+
+      if (typeof data.transcript === "string" && data.transcript.trim()) {
+        setTranscript(data.transcript.trim())
+      }
+    } catch (transcriptionError) {
+      console.error("Transcription error:", transcriptionError)
+      setError(
+        transcriptionError instanceof Error
+          ? transcriptionError.message
+          : "Audio transcription failed",
+      )
+    } finally {
+      setIsTranscribing(false)
+    }
   }
 
   const handleAnalyze = async () => {

@@ -28,6 +28,27 @@ const spiralStages = [
   { name: "Turquoise", color: "bg-teal-100 text-teal-800", description: "Holistic" },
 ]
 
+function getConsecutiveEntryStreak(entries: any[]) {
+  const entryDates = new Set(
+    entries.map((entry) => new Date(entry.created_at).toISOString().slice(0, 10)),
+  )
+
+  const today = new Date()
+  const cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+
+  if (!entryDates.has(cursor.toISOString().slice(0, 10))) {
+    cursor.setDate(cursor.getDate() - 1)
+  }
+
+  let streak = 0
+  while (entryDates.has(cursor.toISOString().slice(0, 10))) {
+    streak += 1
+    cursor.setDate(cursor.getDate() - 1)
+  }
+
+  return streak
+}
+
 export function Dashboard() {
   const { user, signOut } = useAuth()
   const [profile, setProfile] = useState<any>(null)
@@ -196,13 +217,15 @@ export function Dashboard() {
               <Card className="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 border-0 shadow-lg">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium text-purple-700 dark:text-purple-300">
-                    Emotional Growth
+                    Analyzed Entries
                   </CardTitle>
                   <TrendingUp className="h-4 w-4 text-purple-600" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-purple-800 dark:text-purple-200">+12%</div>
-                  <p className="text-xs text-purple-600 dark:text-purple-400">vs last month</p>
+                  <div className="text-2xl font-bold text-purple-800 dark:text-purple-200">
+                    {journalEntries.filter((entry) => entry.emotional_analyses?.length > 0).length}
+                  </div>
+                  <p className="text-xs text-purple-600 dark:text-purple-400">with emotional analysis</p>
                 </CardContent>
               </Card>
 
@@ -212,8 +235,10 @@ export function Dashboard() {
                   <Calendar className="h-4 w-4 text-amber-600" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-amber-800 dark:text-amber-200">7 days</div>
-                  <p className="text-xs text-amber-600 dark:text-amber-400">Keep it up!</p>
+                  <div className="text-2xl font-bold text-amber-800 dark:text-amber-200">
+                    {getConsecutiveEntryStreak(journalEntries)} days
+                  </div>
+                  <p className="text-xs text-amber-600 dark:text-amber-400">consecutive journal streak</p>
                 </CardContent>
               </Card>
             </div>

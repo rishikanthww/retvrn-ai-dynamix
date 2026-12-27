@@ -66,13 +66,13 @@ export function AnalysisDashboard() {
     return analysis?.emotions?.huggingface?.map((emotion: any) => emotion.label) || []
   })
 
-  const emotionCounts = allEmotions.reduce((acc: any, emotion: string) => {
+  const emotionCounts = allEmotions.reduce((acc: Record<string, number>, emotion: string) => {
     acc[emotion] = (acc[emotion] || 0) + 1
     return acc
-  }, {})
+  }, {} as Record<string, number>)
 
-  const topEmotions = Object.entries(emotionCounts)
-    .sort(([, a], [, b]) => (b as number) - (a as number))
+  const topEmotions: [string, number][] = (Object.entries(emotionCounts) as [string, number][])
+    .sort(([, a], [, b]) => b - a)
     .slice(0, 5)
 
   // Spiral Dynamics analysis

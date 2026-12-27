@@ -38,7 +38,9 @@ export async function analyzeEmotionWithHuggingFace(text: string) {
     })
 
     // Set a timeout for the API calls
-    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("Hugging Face API timeout")), 10000))
+    const timeout = new Promise<[never, never]>((_, reject) =>
+      setTimeout(() => reject(new Error("Hugging Face API timeout")), 10000),
+    )
 
     const [emotionResult, sentimentResult] = await Promise.race([
       Promise.all([emotionPromise, sentimentPromise]),
